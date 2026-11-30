@@ -1,0 +1,7 @@
+*
+!*.java
+!*.jar
+!index.html
+!app.js
+!style.css
+!Dockerfile
