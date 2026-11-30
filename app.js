@@ -282,10 +282,33 @@ function missing() {
     .join("");
 }
 function changeCard(c) {
-  const e = c.after || c.before;
-  const block = (x, label) =>
-    `<div class="${label === "After" ? "after" : ""}"><small>${label}</small>${x ? `${fmt(x.date)}<br>${x.start}–${x.end}<br>${esc(x.room)}<br>${esc(x.teacher)}<br>${tag(x.status, x.status === "CANCELLED" ? "red" : "")}` : "No entry in this version"}</div>`;
-  return `<article class="change-card"><div class="row between"><strong>${esc(e.code)}</strong>${tag(changeLabels(c).join(" · "), c.fields.includes("Removed") ? "amber" : "")}</div><h3>${esc(e.subject)}</h3><div class="before-after">${block(c.before, "Before")}${block(c.after, "After")}</div></article>`;
+  const event = c.after || c.before,
+    added = c.fields.includes("Added"),
+    removed = c.fields.includes("Removed");
+  const critical = removed || c.after?.status === "CANCELLED";
+  const fields = [
+    ["date", "Date", (e) => fmt(e.date)],
+    ["time", "Time", (e) => e.start + "–" + e.end],
+    ["room", "Room / class", (e) => e.room],
+    ["teacher", "Teacher", (e) => e.teacher],
+    ["subject", "Subject title", (e) => e.subject],
+    ["status", "Status", (e) => e.status],
+  ];
+  const changed = (key) =>
+    added ||
+    removed ||
+    (key === "time"
+      ? c.fields.some((f) => ["start", "end"].includes(f))
+      : c.fields.includes(key));
+  const rows = fields.filter(([key]) => showUnchanged || changed(key));
+  const sessionContext = `<p class="change-session">${esc(event.event_id)} · ${esc(fmt(event.date))} · ${esc(event.start)}–${esc(event.end)}</p>`;
+  return `<article class="change-card focus-card ${critical ? "requires-attention" : ""}"><div class="row between"><div class="course-identity"><span class="course-code">${esc(event.code)}</span>${critical ? tag(removed ? "Check with department" : "Cancelled", "red") : added ? tag("New entry", "green") : tag("Updated")}</div><span class="field-count">${changeLabels(c).length} change${changeLabels(c).length === 1 ? "" : "s"}</span></div><h3>${esc(event.subject)}</h3><div class="change-badges">${changeLabels(
+    c,
+  )
+    .map((label) => tag(label, critical ? "red" : ""))
+    .join(
+      "",
+    )}</div>${sessionContext}<div class="field-diff-head"><span>Changed detail</span><span>Previous version</span><span>Selected version</span></div>${rows.map(([key, label, format]) => `<div class="field-diff ${changed(key) ? "field-changed" : "field-unchanged"}"><strong>${label}</strong><div class="old-value">${c.before ? esc(format(c.before)) : "Not previously listed"}</div><div class="new-value">${c.after ? esc(format(c.after)) : "No longer listed"}</div></div>`).join("")}<div class="change-impact">${removed ? "This entry disappeared from the selected version. Confirm its status; removal is not an official cancellation." : added ? "A newly listed event belongs to your selected subjects." : c.after?.status === "CANCELLED" ? "This version explicitly marks the event as cancelled." : c.fields.includes("date") || c.fields.some((f) => ["start", "end"].includes(f)) ? "Your attendance time changed. Check the selected date and time." : c.fields.includes("room") ? "Your destination changed. Use the room in the selected version." : c.fields.includes("teacher") ? "The assigned teacher changed in this version." : "The highlighted details changed between the selected versions."}</div></article>`;
 }
 function weekly(rows) {
   const dates = [...new Set(rows.map((e) => e.date))].sort();
@@ -507,7 +530,9 @@ setInterval(() => {
 let changeType = "all",
   changeQuery = "",
   calendarMonth = "",
-  calendarSelection = "";
+  calendarSelection = "",
+  changeSort = "priority",
+  showUnchanged = false;
 const eventMillis = (e, time) => Date.parse(e.date + "T" + time + ":00+05:30");
 function changeLabels(c) {
   const names = {
@@ -522,32 +547,66 @@ function changeLabels(c) {
   return [...new Set(c.fields.map((f) => names[f] || f))];
 }
 function filteredChanges() {
-  return relevantChanges().filter((c) => {
-    const event = c.after || c.before;
-    return (
-      (changeType === "all" ||
-        (changeType === "time"
-          ? c.fields.some((f) => ["start", "end"].includes(f))
-          : changeType === "cancelled"
-            ? c.after?.status === "CANCELLED"
-            : c.fields.includes(changeType))) &&
-      (
-        event.code +
-        " " +
-        event.subject +
-        " " +
-        event.teacher +
-        " " +
-        event.room
-      )
-        .toLowerCase()
-        .includes(changeQuery.toLowerCase())
-    );
-  });
+  return relevantChanges()
+    .filter((c) => {
+      const event = c.after || c.before;
+      return (
+        (changeType === "all" ||
+          (changeType === "attention"
+            ? c.fields.includes("Removed") || c.after?.status === "CANCELLED"
+            : changeType === "time"
+              ? c.fields.some((f) => ["start", "end"].includes(f))
+              : changeType === "cancelled"
+                ? c.after?.status === "CANCELLED"
+                : c.fields.includes(changeType))) &&
+        (
+          event.code +
+          " " +
+          event.subject +
+          " " +
+          event.teacher +
+          " " +
+          event.room
+        )
+          .toLowerCase()
+          .includes(changeQuery.toLowerCase())
+      );
+    })
+    .sort((a, b) => {
+      const event = (c) => c.after || c.before;
+      const rank = (c) =>
+        c.after?.status === "CANCELLED"
+          ? 0
+          : c.fields.includes("Removed")
+            ? 1
+            : c.fields.includes("date") ||
+                c.fields.some((f) => ["start", "end"].includes(f))
+              ? 2
+              : c.fields.includes("Added")
+                ? 3
+                : 4;
+      return changeSort === "course"
+        ? event(a).code.localeCompare(event(b).code)
+        : changeSort === "date"
+          ? (event(a).date + event(a).start).localeCompare(
+              event(b).date + event(b).start,
+            )
+          : rank(a) - rank(b) || event(a).code.localeCompare(event(b).code);
+    });
 }
 function changesPage() {
   const all = relevantChanges(),
     visible = filteredChanges();
+  const affected = new Set(all.map((c) => (c.after || c.before).code)).size;
+  const attention = all.filter(
+    (c) => c.fields.includes("Removed") || c.after?.status === "CANCELLED",
+  ).length;
+  const beforeTitle =
+    versions().find((v) => String(v.id) === previous)?.label ||
+    "No baseline selected";
+  const afterTitle =
+    versions().find((v) => String(v.id) === current)?.label ||
+    "No selected version";
   const groups = [
     ["date", "Dates", all.filter((c) => c.fields.includes("date")).length],
     [
@@ -568,9 +627,12 @@ function changesPage() {
       "Know exactly what changed.",
       "Filter the comparison by the detail you care about, then download a personal change report.",
     ) +
-    `<div class="stats">${groups.map(([id, title, n]) => `<button class="stat change-stat" data-change-type="${id}" aria-pressed="${changeType === id}"><span>${title} changed</span><b>${n}</b><small>Show ${title.toLowerCase()} changes</small></button>`).join("")}</div>
+    `<div class="comparison-spotlight"><div><span class="eyebrow">YOUR CHANGE BRIEF</span><h2>${all.length} changes across ${affected} subjects.</h2><p>Start with the highlighted values. Unchanged details stay out of the way.</p><div class="version-pair"><span>BEFORE<strong>${esc(beforeTitle)}</strong></span><span>AFTER<strong>${esc(afterTitle)}</strong></span></div></div><div class="spotlight-action"><strong>${attention}</strong><span>need a closer look</span><button data-change-type="attention">Review cancellations & removals</button></div></div>
+    ${comparisonPresets()}
+    <div class="stats">${groups.map(([id, title, n]) => `<button class="stat change-stat" data-change-type="${id}" aria-pressed="${changeType === id}"><span>${title} changed</span><b>${n}</b><small>Show ${title.toLowerCase()} changes</small></button>`).join("")}</div>
  <div class="card"><div class="toolbar"><label>Change type<select id="change-type">${[
    ["all", "All changes"],
+   ["attention", "Cancellations & removals"],
    ["date", "Date changes"],
    ["time", "Time changes"],
    ["room", "Room changes"],
@@ -586,7 +648,7 @@ function changesPage() {
    )
    .join(
      "",
-   )}</select></label><label>Find a subject<input id="change-search" placeholder="Course code, subject, teacher or room" value="${esc(changeQuery)}"></label><button id="clear-change-filters">Clear filters</button><button id="export-changes">Export change report</button><button id="print">Print / PDF</button></div><div class="row between"><span>${visible.length} of ${all.length} personal changes shown</span><button id="reviewed">Mark version reviewed</button></div></div>
+   )}</select></label><label>Find a subject<input id="change-search" placeholder="Course code, subject, teacher or room" value="${esc(changeQuery)}"></label><label>Sort by<select id="change-sort"><option value="priority" ${changeSort === "priority" ? "selected" : ""}>Attention first</option><option value="course" ${changeSort === "course" ? "selected" : ""}>Course code</option><option value="date" ${changeSort === "date" ? "selected" : ""}>Event date</option></select></label><button id="clear-change-filters">Clear filters</button><button id="export-changes">Export change report</button><button id="print">Print / PDF</button></div><div class="row between"><span>${visible.length} of ${all.length} personal changes shown</span><label class="unchanged-toggle"><input id="show-unchanged" type="checkbox" ${showUnchanged ? "checked" : ""}> Include unchanged details</label><button id="reviewed">Mark version reviewed</button></div></div>
  <div class="changes">${visible.map(changeCard).join("") || '<div class="card empty"><h3>No matching changes</h3><p>Clear the filters or choose another comparison baseline.</p></div>'}</div>`
   );
 }
@@ -677,15 +739,13 @@ function insightsPage() {
   const dayCounts = new Map();
   rows.forEach((e) => dayCounts.set(e.date, (dayCounts.get(e.date) || 0) + 1));
   const busiest = [...dayCounts].sort((a, b) => b[1] - a[1])[0];
-  const gaps = rows
-    .slice(1)
-    .map((next, i) => ({
-      before: rows[i],
-      after: next,
-      hours:
-        (eventMillis(next, next.start) - eventMillis(rows[i], rows[i].end)) /
-        3600000,
-    }));
+  const gaps = rows.slice(1).map((next, i) => ({
+    before: rows[i],
+    after: next,
+    hours:
+      (eventMillis(next, next.start) - eventMillis(rows[i], rows[i].end)) /
+      3600000,
+  }));
   return (
     heading(
       "Understand your schedule at a glance.",
@@ -706,10 +766,45 @@ function insightsPage() {
       .join("")}</div>` +
     conflicts().join("") +
     missing() +
-    `<div class="card"><h2>${kind === "EXAM" ? "Time between consecutive exams" : "Time between consecutive sessions"}</h2><p>Measured from the previous event’s end to the next event’s start. Cancelled and removed entries are excluded.</p><div class="table-wrap"><table><thead><tr><th>Previous event</th><th>Next event</th><th>Time available</th><th>Spacing</th></tr></thead><tbody>${gaps.map((g) => `<tr><td><strong>${esc(g.before.code)}</strong><small>${fmt(g.before.date)} · Ends ${g.before.end}</small></td><td><strong>${esc(g.after.code)}</strong><small>${fmt(g.after.date)} · Starts ${g.after.start}</small></td><td>${g.hours < 0 ? "Overlap of " + (Math.max(0, Math.min(eventMillis(g.before,g.before.end),eventMillis(g.after,g.after.end))-Math.max(eventMillis(g.before,g.before.start),eventMillis(g.after,g.after.start)))/3600000).toFixed(1) : g.hours.toFixed(1)} hours</td><td>${tag(g.hours < 0 ? "Overlap" : g.hours === 0 ? "Back-to-back" : g.hours < 24 ? "Under 24 hours" : "24+ hours", g.hours < 0 ? "red" : g.hours < 24 ? "amber" : "green")}</td></tr>`).join("") || '<tr><td colspan="4">Select at least two scheduled events to compare spacing.</td></tr>'}</tbody></table></div><p class="summary-note">Spacing is a planning aid, not a university rule or a guarantee of preparation time.</p></div>`
+    `<div class="card"><h2>${kind === "EXAM" ? "Time between consecutive exams" : "Time between consecutive sessions"}</h2><p>Measured from the previous event’s end to the next event’s start. Cancelled and removed entries are excluded.</p><div class="table-wrap"><table><thead><tr><th>Previous event</th><th>Next event</th><th>Time available</th><th>Spacing</th></tr></thead><tbody>${gaps.map((g) => `<tr><td><strong>${esc(g.before.code)}</strong><small>${fmt(g.before.date)} · Ends ${g.before.end}</small></td><td><strong>${esc(g.after.code)}</strong><small>${fmt(g.after.date)} · Starts ${g.after.start}</small></td><td>${g.hours < 0 ? "Overlap of " + (Math.max(0, Math.min(eventMillis(g.before, g.before.end), eventMillis(g.after, g.after.end)) - Math.max(eventMillis(g.before, g.before.start), eventMillis(g.after, g.after.start))) / 3600000).toFixed(1) : g.hours.toFixed(1)} hours</td><td>${tag(g.hours < 0 ? "Overlap" : g.hours === 0 ? "Back-to-back" : g.hours < 24 ? "Under 24 hours" : "24+ hours", g.hours < 0 ? "red" : g.hours < 24 ? "amber" : "green")}</td></tr>`).join("") || '<tr><td colspan="4">Select at least two scheduled events to compare spacing.</td></tr>'}</tbody></table></div><p class="summary-note">Spacing is a planning aid, not a university rule or a guarantee of preparation time.</p></div>`
   );
 }
 function bindShowcase() {
+  document.querySelector("#show-unchanged")?.addEventListener("change", (e) => {
+    showUnchanged = e.target.checked;
+    render();
+  });
+  document.querySelector("#change-sort")?.addEventListener("change", (e) => {
+    changeSort = e.target.value;
+    render();
+  });
+  document.querySelectorAll("[data-preset]").forEach(
+    (b) =>
+      (b.onclick = async () => {
+        const list = [...versions()].sort((a, b) => a.id - b.id);
+        let a, bv;
+        if (b.dataset.preset === "tentative") {
+          a = list[0];
+          bv = list.find((v) => v.stage === "FINAL") || list[1];
+        } else if (b.dataset.preset === "whole") {
+          a = list[0];
+          bv = list.at(-1);
+        } else {
+          a = list.at(-2);
+          bv = list.at(-1);
+        }
+        if (!a || !bv) {
+          toast("This preset needs two versions.");
+          return;
+        }
+        previous = String(a.id);
+        current = String(bv.id);
+        changeType = "all";
+        changeQuery = "";
+        await compare();
+        render();
+      }),
+  );
   document.querySelectorAll("[data-change-type]").forEach(
     (b) =>
       (b.onclick = () => {
@@ -757,4 +852,8 @@ function bindShowcase() {
     .forEach(
       (b) => (b.onclick = () => showCalendarDay(b.dataset.calendarDate)),
     );
+}
+
+function comparisonPresets() {
+  return `<div class="comparison-presets"><span>Quick comparisons</span><button data-preset="latest">Latest revision</button><button data-preset="tentative">${kind === "EXAM" ? "Tentative → final" : "Original → first update"}</button><button data-preset="whole">First → latest</button><small>${versions().length} versions available</small></div>`;
 }

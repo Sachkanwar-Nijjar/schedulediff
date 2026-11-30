@@ -6,6 +6,12 @@ compare tentative/final/revised publications, and inspect date, time, room and
 teacher changes. Features include a monthly calendar, schedule insights, conflict
 warnings, change filters, CSV/calendar exports and teacher CSV import with preview.
 
+The sample library includes 8 exam date sheets and 7 teaching timetable versions.
+Newer teaching snapshots cover 36 subjects with multiple sessions each. The change
+brief highlights field-level before/after values, puts cancellations and removals
+first, and includes quick comparison presets, filtering and optional unchanged
+context. The extra examples are installed once without resetting existing data.
+
 ## Run the public demonstration
 
 Deploy this repository as a Docker web service on Render. `render.yaml` selects
@@ -22,7 +28,7 @@ service restarts or redeploys. Official university data is not included.
 ## Deployment source layout
 
 This deployment repository keeps the Java source, browser assets and dependency
-dependency versions at its root. Docker downloads the pinned dependency JARs,
+versions at its root. Docker downloads the pinned dependency JARs,
 compiles package schedulediff into classes/, embeds the
 web assets and runs the resulting application with Java 21 and SQLite JDBC.
 The local college submission retains its src/, web/, lib/ and dist/ structure.

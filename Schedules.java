@@ -21,6 +21,161 @@ final class Schedules {
     try (Connection c = db.open()) {
       if (q(c, "SELECT id FROM versions").isEmpty()) seed();
     }
+    extendComparisonLibrary();
+  }
+
+  /** Install additional fictional comparisons once without replacing saved publications. */
+  private void extendComparisonLibrary() throws Exception {
+    try (Connection c = db.open()) {
+      u(c, "CREATE TABLE IF NOT EXISTS sample_packs(name TEXT PRIMARY KEY)");
+      if (!q(c, "SELECT name FROM sample_packs WHERE name='comparison-library-2'").isEmpty())
+        return;
+    }
+    List<Map<String, Object>> exams, classes;
+    try (Connection c = db.open()) {
+      exams =
+          q(
+              c,
+              "SELECT * FROM events WHERE version_id=(SELECT MIN(id) FROM versions WHERE"
+                  + " kind='EXAM') ORDER BY code");
+      classes =
+          q(
+              c,
+              "SELECT * FROM events WHERE version_id=(SELECT MIN(id) FROM versions WHERE"
+                  + " kind='CLASS') ORDER BY event_id");
+    }
+    Files.createDirectories(Path.of("samples"));
+    for (int revision = 2; revision <= 6; revision++) {
+      List<Map<String, Object>> rows = new ArrayList<>();
+      for (var original : exams) {
+        var e = new LinkedHashMap<String, Object>(original);
+        int index = Integer.parseInt(e.get("code").toString().substring(2)) - 201;
+        if (index == 5 && (revision == 3 || revision == 5)) continue;
+        if (index == 0) e.put("date", LocalDate.of(2027, 5, 2 + revision).toString());
+        else if (index == 1) {
+          e.put("start", revision == 5 ? "09:00" : revision == 3 ? "14:00" : "10:00");
+          e.put("end", revision == 5 ? "12:00" : revision == 3 ? "17:00" : "13:00");
+        } else if (index == 2)
+          e.put("room", "Block " + (char) ('A' + revision % 3) + " Room " + (200 + revision * 10));
+        else if (index == 3) e.put("teacher", "Teacher " + (revision % 5 + 1));
+        else if (index == 4)
+          e.put(
+              "status",
+              revision == 2 || revision == 3 || revision == 6 ? "CANCELLED" : "SCHEDULED");
+        else if (index >= 6) {
+          if (index % 3 == revision % 3)
+            e.put(
+                "date",
+                LocalDate.parse(e.get("date").toString()).plusDays(revision % 3 + 1).toString());
+          if (index % 4 == revision % 4) {
+            e.put("start", "10:00");
+            e.put("end", "13:00");
+          }
+          if (index % 5 == revision % 5) e.put("room", "Exam Hall " + (revision + 1));
+          if (index % 6 == revision % 6) e.put("teacher", "Teacher " + (revision % 5 + 1));
+        }
+        rows.add(e);
+      }
+      installSample(
+          "Semester exams · Revision " + revision, "EXAM", rows, "exam-r" + revision + ".csv");
+    }
+    for (int revision = 2; revision <= 6; revision++) {
+      List<Map<String, Object>> rows = new ArrayList<>();
+      for (var original : classes) {
+        var e = new LinkedHashMap<String, Object>(original);
+        int id = Integer.parseInt(e.get("event_id").toString().substring(4));
+        if (id == 5 && revision == 6) continue;
+        if (id == 1) e.put("date", LocalDate.of(2027, 4, 5 + revision % 2).toString());
+        if (id == 2) e.put("room", "Room " + (200 + revision * 10));
+        if (id == 3) e.put("teacher", "Teacher " + (revision % 5 + 1));
+        if (id == 4 && revision == 6) e.put("status", "CANCELLED");
+        if (id >= 6 && id % 3 == revision % 3) {
+          int hour = 10 + (id / 5) * 2;
+          e.put("start", String.format("%02d:00", hour));
+          e.put("end", String.format("%02d:00", hour + 1));
+        }
+        rows.add(e);
+      }
+      try (Connection c = db.open()) {
+        for (var course :
+            q(
+                c,
+                "SELECT code,title FROM courses WHERE code>='CS207' AND code<='CS236' AND"
+                    + " length(code)=5 ORDER BY code")) {
+          int index = Integer.parseInt(course.get("code").toString().substring(2)) - 207;
+          for (int session = 0; session < 3; session++) {
+            int hour = 9 + session * 2;
+            rows.add(
+                Json.object(
+                    "event_id",
+                    "LEC-" + course.get("code") + "-" + session,
+                    "code",
+                    course.get("code"),
+                    "subject",
+                    course.get("title"),
+                    "date",
+                    LocalDate.of(2027, 4, 5)
+                        .plusDays((index + session * 2 + revision % 2) % 5)
+                        .toString(),
+                    "start",
+                    String.format("%02d:00", hour),
+                    "end",
+                    String.format("%02d:00", hour + 1),
+                    "room",
+                    "Room " + (300 + index % 8 + revision),
+                    "teacher",
+                    "Teacher " + ((index + revision) % 5 + 1),
+                    "status",
+                    "SCHEDULED"));
+          }
+        }
+      }
+      if (revision == 6)
+        rows.add(
+            Json.object(
+                "event_id",
+                "LEC-CS201-WORKSHOP",
+                "code",
+                "CS201",
+                "subject",
+                "Java Programming Workshop",
+                "date",
+                "2027-04-09",
+                "start",
+                "15:00",
+                "end",
+                "16:00",
+                "room",
+                "Lab 204",
+                "teacher",
+                "Teacher 2",
+                "status",
+                "SCHEDULED"));
+      installSample(
+          "Teaching week · Revision " + revision, "CLASS", rows, "teaching-r" + revision + ".csv");
+    }
+    try (Connection c = db.open()) {
+      u(c, "INSERT OR IGNORE INTO sample_packs VALUES('comparison-library-2')");
+    }
+  }
+
+  private void installSample(
+      String label, String kind, List<Map<String, Object>> rows, String filename) throws Exception {
+    try (Connection c = db.open()) {
+      if (!q(c, "SELECT id FROM versions WHERE label=? AND kind=?", label, kind).isEmpty()) return;
+    }
+    StringBuilder csv =
+        new StringBuilder("event_id,course_code,subject,date,start,end,room,teacher,status\n");
+    for (var row : rows) {
+      List<String> cells = new ArrayList<>();
+      for (String key :
+          List.of(
+              "event_id", "code", "subject", "date", "start", "end", "room", "teacher", "status"))
+        cells.add("\"" + row.get(key).toString().replace("\"", "\"\"") + "\"");
+      csv.append(String.join(",", cells)).append('\n');
+    }
+    publish(label, kind, "REVISED", csv.toString(), "Sample comparison library");
+    Files.writeString(Path.of("samples/" + filename), csv);
   }
 
   static List<List<String>> csv(String source) {

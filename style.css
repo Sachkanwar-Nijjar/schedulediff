@@ -772,3 +772,279 @@ pre {
     padding: 3px;
   }
 }
+/* Keep the changed information at the centre of the comparison. */
+.comparison-spotlight {
+  background: linear-gradient(115deg, #222e50, #4b4281);
+  color: white;
+  border-radius: 20px;
+  padding: 30px;
+  display: flex;
+  justify-content: space-between;
+  gap: 26px;
+  align-items: center;
+  margin: 24px 0;
+}
+.comparison-spotlight .eyebrow {
+  color: #cfc4ff;
+}
+.comparison-spotlight h2 {
+  font-size: 30px;
+  margin: 12px 0;
+}
+.comparison-spotlight p {
+  color: #d9dcef;
+  margin: 10px 0 20px;
+}
+.version-pair {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.version-pair > span {
+  font-size: 10px;
+  letter-spacing: 1.3px;
+  color: #bfc6e2;
+  max-width: 300px;
+}
+.version-pair strong {
+  display: block;
+  color: white;
+  font-size: 14px;
+  letter-spacing: 0;
+  margin-top: 7px;
+  line-height: 1.5;
+}
+.spotlight-action {
+  min-width: 220px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+.spotlight-action > strong {
+  font-size: 52px;
+  color: white;
+  line-height: 1;
+}
+.spotlight-action > span {
+  color: #d9dcef;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+.spotlight-action button {
+  font-size: 12px;
+  padding: 10px 12px;
+}
+.comparison-presets {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 20px 0;
+}
+.comparison-presets > span {
+  font-size: 13px;
+  color: #64718b;
+  margin-right: 8px;
+}
+.comparison-presets button {
+  font-size: 12px;
+}
+.comparison-presets small {
+  margin-left: auto;
+}
+.changes {
+  align-items: start;
+}
+.focus-card {
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #d7ddef;
+  border-top: 4px solid #7863c8;
+  box-shadow: 0 6px 22px #28345206;
+}
+.focus-card > .row,
+.focus-card > h3,
+.focus-card > .change-badges {
+  margin-left: 22px;
+  margin-right: 22px;
+}
+.focus-card > .row {
+  margin-top: 19px;
+}
+.focus-card > h3 {
+  font-size: 19px;
+  margin-top: 14px;
+  margin-bottom: 12px;
+}
+.focus-card.requires-attention {
+  border-top-color: #b25953;
+}
+.course-identity {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.course-code {
+  font-weight: 800;
+  font-size: 15px;
+  color: #2d3860;
+}
+.field-count {
+  font-size: 13px;
+  color: #7b8498;
+}
+.change-session {
+  margin: -8px 22px 18px;
+  color: #66738d;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.change-badges {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+.field-diff-head,
+.field-diff {
+  display: grid;
+  grid-template-columns: 1fr 1.45fr 1.45fr;
+  gap: 0;
+}
+.field-diff-head {
+  background: #f6f7fc;
+  padding: 12px 16px;
+  color: #8a92a5;
+  text-transform: uppercase;
+  font-size: 11px;
+  letter-spacing: 0.6px;
+  border-top: 1px solid #e7eaf3;
+}
+.field-diff-head > span {
+  padding: 0 7px;
+}
+.field-diff {
+  border-top: 1px solid #e9edf4;
+  align-items: stretch;
+  font-size: 14px;
+  line-height: 1.65;
+}
+.field-diff > strong {
+  padding: 15px 13px 15px 23px;
+  font-size: 14px;
+  color: #56627e;
+  align-self: center;
+}
+.old-value,
+.new-value {
+  padding: 15px 12px;
+  overflow-wrap: anywhere;
+}
+.field-changed .old-value {
+  color: #946d68;
+  background: #fdf3f1;
+  text-decoration: line-through;
+  text-decoration-color: #bd8e8588;
+}
+.field-changed .new-value {
+  color: #146554;
+  background: #e9f7f1;
+  font-weight: 750;
+  border-left: 3px solid #76b7a0;
+}
+.field-unchanged .old-value,
+.field-unchanged .new-value {
+  color: #9099ab;
+  background: #fafbfd;
+  font-weight: 400;
+}
+.change-impact {
+  padding: 15px 22px;
+  background: #f7f8fc;
+  color: #687591;
+  font-size: 11px;
+  line-height: 1.7;
+  border-top: 1px solid #e5e9f2;
+}
+.requires-attention .change-impact {
+  background: #fff7ed;
+  color: #8b673c;
+}
+.unchanged-toggle {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 12px;
+}
+.unchanged-toggle input {
+  width: 16px;
+  height: 16px;
+  accent-color: #735aca;
+}
+@media (max-width: 1150px) {
+  .changes {
+    grid-template-columns: 1fr;
+  }
+  .comparison-spotlight {
+    align-items: flex-start;
+  }
+  .comparison-spotlight h2 {
+    font-size: 26px;
+  }
+}
+@media (max-width: 700px) {
+  .comparison-spotlight {
+    display: block;
+    padding: 24px;
+  }
+  .spotlight-action {
+    align-items: flex-start;
+    text-align: left;
+    margin-top: 24px;
+  }
+  .spotlight-action > strong {
+    font-size: 35px;
+  }
+  .comparison-presets small {
+    margin-left: 0;
+  }
+  .field-diff-head {
+    font-size: 8px;
+    padding: 10px 6px;
+  }
+  .field-diff {
+    font-size: 12px;
+  }
+  .field-diff > strong {
+    padding: 12px 8px;
+  }
+  .old-value,
+  .new-value {
+    padding: 12px 8px;
+  }
+  .focus-card > h3 {
+    font-size: 17px;
+  }
+}
+@media print {
+  .comparison-spotlight {
+    background: #eee !important;
+    color: #17243c !important;
+  }
+  .comparison-spotlight strong,
+  .comparison-spotlight h2,
+  .comparison-spotlight p {
+    color: #17243c !important;
+  }
+  .spotlight-action,
+  .comparison-presets,
+  .unchanged-toggle {
+    display: none !important;
+  }
+  .focus-card {
+    break-inside: avoid;
+    box-shadow: none;
+  }
+}
